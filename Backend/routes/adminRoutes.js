@@ -3,7 +3,8 @@ import * as admin from '../controllers/adminController.js';
 import * as analytics from '../controllers/analyticsController.js';
 import * as pa from '../controllers/paController.js';
 import * as courses from '../controllers/courseController.js';
-import { listAdmin, enquiryCourseNames } from '../controllers/enquiryController.js';
+import * as meta from '../controllers/metaController.js';
+import { listAdmin, enquiryCourseNames, enquiryFilterOptions } from '../controllers/enquiryController.js';
 import { getDetails } from '../controllers/contactController.js';
 import { authenticate, authorize, ROLES } from '../middleware/auth.js';
 
@@ -24,7 +25,18 @@ router.get('/dashboard/pa-performance', analytics.paPerformance);
 
 router.get('/enquiries', listAdmin);
 router.get('/enquiries/courses', enquiryCourseNames);
+router.get('/enquiries/filters', enquiryFilterOptions);
 router.get('/enquiries/:id', getDetails);
+
+// Meta Lead Ads Synchronization & Campaign Management
+router.get('/meta/config', meta.getConfig);
+router.post('/meta/config', meta.saveConfig);
+router.post('/meta/fetch-forms', meta.fetchForms);
+router.post('/meta/save-forms', meta.saveForms);
+router.post('/meta/sync', meta.syncNow);
+router.post('/meta/preview-form-leads', meta.previewFormLeads);
+router.post('/meta/import-selected-leads', meta.importSelectedLeads);
+router.post('/meta/subscribe-webhook', meta.subscribeWebhook);
 
 router.get('/pa', pa.list);
 router.post('/pa', pa.create);
@@ -37,5 +49,3 @@ router.put('/courses/:id', courses.update);
 router.delete('/courses/:id', courses.remove);
 
 export default router;
-
-

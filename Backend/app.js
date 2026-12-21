@@ -19,6 +19,8 @@ app.use(
     allowedHeaders: ['Content-Type', 'Authorization'],
   })
 );
+app.use('/api/admin/meta', express.json({ limit: '500kb' }));
+app.use('/api/meta/webhook', express.json({ limit: '500kb' }));
 app.use(express.json({ limit: '20kb' }));
 
 app.use('/api', routes);

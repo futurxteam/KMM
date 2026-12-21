@@ -15,6 +15,8 @@ const { default: PA } = await import('../models/PA.js');
 const { default: Course } = await import('../models/Course.js');
 const { default: Enquiry } = await import('../models/Enquiry.js');
 const { default: ContactActivity } = await import('../models/ContactActivity.js');
+const { default: MetaIntegration } = await import('../models/MetaIntegration.js');
+const { extractMetaLead } = await import('../utils/metaLeadParser.js');
 
 assert.equal(process.env.MONGODB_DB_NAME, 'kmm_enquiry_test');
 
@@ -39,7 +41,7 @@ const ctx = {};
 
 before(async () => {
   await connectDB();
-  for (const M of [Admin, PA, Course, Enquiry, ContactActivity]) {
+  for (const M of [Admin, PA, Course, Enquiry, ContactActivity, MetaIntegration]) {
     await M.deleteMany({});
     await M.init();
   }
@@ -48,7 +50,7 @@ before(async () => {
 });
 
 after(async () => {
-  for (const M of [Admin, PA, Course, Enquiry, ContactActivity]) await M.deleteMany({});
+  for (const M of [Admin, PA, Course, Enquiry, ContactActivity, MetaIntegration]) await M.deleteMany({});
   server.close();
   await mongoose.disconnect();
 });
@@ -129,7 +131,40 @@ test('PA management: create, validate, duplicate, login, role isolation', async 
 
   const login = await call('POST', '/auth/pa/login', { body: { username: 'anita.pa', password: 'Passw0rd123' } });
   assert.equal(login.status, 200);
+  assert.equal(login.body.data.userType, 'PA');
+  assert.equal(login.body.data.user.userType, 'PA');
   paToken = login.body.data.token;
+
+  // Unified single sign-in endpoint resolves userType for both Admin and PA
+  const unifiedAdmin = await call('POST', '/auth/login', { body: { username: ctx.adminEmail, password: ADMIN.password } });
+  assert.equal(unifiedAdmin.status, 200);
+  assert.equal(unifiedAdmin.body.data.userType, 'ADMIN');
+  assert.equal(unifiedAdmin.body.data.user.userType, 'ADMIN');
+  assert.equal(unifiedAdmin.body.data.user.role, 'ADMIN');
+
+  const unifiedPa = await call('POST', '/auth/login', { body: { username: 'anita.pa', password: 'Passw0rd123' } });
+  assert.equal(unifiedPa.status, 200);
+  assert.equal(unifiedPa.body.data.userType, 'PA');
+  assert.equal(unifiedPa.body.data.user.userType, 'PA');
+  assert.equal(unifiedPa.body.data.user.role, 'PA');
+
+  assert.equal((await call('POST', '/auth/login', { body: { username: 'anita.pa', password: 'WrongPassword1' } })).status, 401);
+  assert.equal((await call('POST', '/auth/login', { body: { username: 'unknown_user', password: 'Passw0rd123' } })).status, 401);
+  assert.equal((await call('POST', '/auth/login', { body: { username: { $ne: '' }, password: { $ne: '' } } })).status, 400);
+
+  // Expired token verification rejects access to /auth/me, /auth/verify, and dashboard endpoints
+  const { default: jwt } = await import('jsonwebtoken');
+  const { default: env } = await import('../config/env.js');
+  const expiredAdminToken = jwt.sign(
+    { sub: unifiedAdmin.body.data.user.id, role: 'ADMIN', userType: 'ADMIN' },
+    env.jwtSecret,
+    { expiresIn: -10, algorithm: 'HS256' }
+  );
+  const expiredVerify = await call('GET', '/auth/verify', { token: expiredAdminToken });
+  assert.equal(expiredVerify.status, 401);
+  assert.match(expiredVerify.body.message, /expired/i);
+  assert.equal((await call('GET', '/auth/me', { token: expiredAdminToken })).status, 401);
+  assert.equal((await call('GET', '/admin/dashboard/stats', { token: expiredAdminToken })).status, 401);
 
   for (const [m, p] of [['GET', '/admin/pa'], ['POST', '/admin/pa'], ['GET', '/admin/courses'], ['GET', '/admin/enquiries'], ['GET', '/admin/dashboard/stats'], ['DELETE', `/admin/pa/${paId}`]]) {
     assert.equal((await call(m, p, { token: paToken, body: {} })).status, 403, `${m} ${p}`);
@@ -420,4 +455,186 @@ test('PA Contact Workflow: mark contacted, revert, audit trail, race protection,
   assert.equal(detailRes.body.data.history[0].paDeleted, true);
   assert.equal(detailRes.body.data.enquiry.contactedBy.name, 'Rahul PA');
   assert.equal(detailRes.body.data.enquiry.contactedBy.deleted, true);
+});
+
+test('Meta parser: normalizes phone, matches course, extracts custom fields', () => {
+  const courses = [{ _id: new mongoose.Types.ObjectId(), name: 'B.Com' }, { _id: new mongoose.Types.ObjectId(), name: 'BCA' }];
+  const parsed = extractMetaLead(
+    {
+      id: 'l:999888777666',
+      created_time: '2026-12-01T10:30:00+0530',
+      form_id: 'form_bca_1',
+      form_name: 'BCA Admission Form',
+      campaign_name: 'BCA Winter 2026',
+      adset_name: 'Kerala Students',
+      ad_name: 'Video Reel A',
+      platform: 'ig',
+      field_data: [
+        { name: 'full_name', values: ['Arjun Nair'] },
+        { name: 'phone_number', values: ['p:+91 98470-12345'] },
+        { name: 'email', values: ['ARJUN@EXAMPLE.COM'] },
+        { name: 'preferred_course', values: ['bca'] },
+        { name: 'city', values: ['kochi_ernakulam'] },
+      ],
+    },
+    { formConfig: { formId: 'form_bca_1', formName: 'BCA Admission Form', formTag: 'IG26' }, coursesList: courses }
+  );
+
+  assert.equal(parsed.metaLeadId, '999888777666');
+  assert.equal(parsed.name, 'Arjun Nair');
+  assert.equal(parsed.phone, '9847012345');
+  assert.equal(parsed.normalizedPhone, '9847012345');
+  assert.equal(parsed.secondaryPhone, '');
+  assert.equal(parsed.email, 'arjun@example.com');
+  assert.equal(parsed.course, 'BCA');
+  assert.equal(parsed.platform, 'Instagram');
+  assert.equal(parsed.campaignName, 'BCA Winter 2026');
+  assert.equal(parsed.formTag, 'IG26');
+  assert.equal(parsed.metaCustomFields.City, 'Kochi Ernakulam');
+});
+
+test('Meta integration: auth guards, webhook handshake, import, dedup, campaign filters, PA contact flow', async () => {
+  // Unauthenticated callers rejected on admin Meta endpoints
+  assert.equal((await call('GET', '/admin/meta/config')).status, 401);
+
+  // Webhook verification handshake
+  const badHook = await fetch(`${base}/meta/webhook?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=12345`);
+  assert.equal(badHook.status, 403);
+  const okHook = await fetch(`${base}/meta/webhook?hub.mode=subscribe&hub.verify_token=kmm_meta_leadgen_webhook_2026&hub.challenge=CHALLENGE_OK`);
+  assert.equal(okHook.status, 200);
+  assert.equal(await okHook.text(), 'CHALLENGE_OK');
+
+  // Create a PA to test PA role access & Meta lead contact flow
+  const paCreate = await call('POST', '/admin/pa', {
+    token: adminToken,
+    body: { name: 'Meera PA', username: 'meera.pa', password: 'Password123', confirmPassword: 'Password123' },
+  });
+  assert.equal(paCreate.status, 201);
+  const meeraPaId = paCreate.body.data.pa.id;
+  const meeraToken = (await call('POST', '/auth/pa/login', { body: { username: 'meera.pa', password: 'Password123' } })).body.data.token;
+
+  // PA blocked from admin Meta endpoints
+  assert.equal((await call('GET', '/admin/meta/config', { token: meeraToken })).status, 403);
+  assert.equal((await call('POST', '/admin/meta/sync', { token: meeraToken, body: {} })).status, 403);
+
+  // Save Meta config & forms
+  const cfgRes = await call('POST', '/admin/meta/config', {
+    token: adminToken,
+    body: { pageId: '123456', pageName: 'KMM College Official', autoSync: false, syncIntervalMinutes: 15 },
+  });
+  assert.equal(cfgRes.status, 200);
+  assert.equal(cfgRes.body.data.config.pageId, '123456');
+
+  const formsRes = await call('POST', '/admin/meta/save-forms', {
+    token: adminToken,
+    body: {
+      forms: [
+        { formId: 'f_camp_a', formName: 'Campaign A Form', campaignName: 'BCom Summer 2026', defaultCourse: 'B.Com', formTag: 'S26', active: true },
+        { formId: 'f_camp_b', formName: 'Campaign B Form', campaignName: 'MBA Drive 2026', defaultCourse: 'MBA', formTag: 'MBA26', active: true },
+      ],
+    },
+  });
+  assert.equal(formsRes.status, 200);
+  assert.equal(formsRes.body.data.selectedForms.length, 2);
+
+  // Import selected Meta leads (without secondaryPhone, with +91 phone) & verify deduplication
+  await Enquiry.deleteMany({});
+  const webEnq = await call('POST', '/enquiries', {
+    body: { name: 'Web Student', phone: '9811111111', secondaryPhone: '9822222222', course: 'B.Com' },
+  });
+  assert.equal(webEnq.status, 201);
+
+  const importRes = await call('POST', '/admin/meta/import-selected-leads', {
+    token: adminToken,
+    body: {
+      leads: [
+        {
+          metaLeadId: 'm_lead_1',
+          name: 'Neha Meta',
+          phone: '+91 9833333333',
+          email: 'neha@meta.test',
+          course: 'B.Com',
+          formId: 'f_camp_a',
+          formName: 'Campaign A Form',
+          campaignName: 'BCom Summer 2026',
+          platform: 'Instagram',
+          metaCustomFields: { City: 'Kochi' },
+        },
+        {
+          metaLeadId: 'm_lead_2',
+          name: 'Rohan Meta',
+          phone: '9844444444',
+          email: 'rohan@meta.test',
+          course: 'MBA',
+          formId: 'f_camp_b',
+          formName: 'Campaign B Form',
+          campaignName: 'MBA Drive 2026',
+          platform: 'Facebook',
+        },
+        // Duplicate by metaLeadId
+        {
+          metaLeadId: 'm_lead_1',
+          name: 'Neha Duplicate',
+          phone: '9833333333',
+          course: 'B.Com',
+          formId: 'f_camp_a',
+        },
+      ],
+    },
+  });
+  assert.equal(importRes.status, 200);
+  assert.equal(importRes.body.data.addedCount, 2);
+  assert.equal(importRes.body.data.skippedCount, 1);
+
+  // Filter options expose campaigns, forms, platforms & source counts
+  const optsRes = await call('GET', '/admin/enquiries/filters', { token: adminToken });
+  assert.equal(optsRes.status, 200);
+  assert.deepEqual(optsRes.body.data.campaigns, ['BCom Summer 2026', 'MBA Drive 2026']);
+  assert.deepEqual(optsRes.body.data.platforms, ['Facebook', 'Instagram']);
+  assert.deepEqual(optsRes.body.data.counts, { total: 3, meta: 2, enquiryForm: 1 });
+
+  // Admin & PA pool filters work identically
+  const onlyMeta = await call('GET', '/admin/enquiries?source=META', { token: adminToken });
+  assert.equal(onlyMeta.body.data.pagination.total, 2);
+
+  const onlyForm = await call('GET', '/pa/enquiries?source=ENQUIRY_FORM', { token: meeraToken });
+  assert.equal(onlyForm.body.data.pagination.total, 1);
+  assert.equal(onlyForm.body.data.enquiries[0].name, 'Web Student');
+
+  const campFilter = await call('GET', '/pa/enquiries?campaign=BCom%20Summer%202026', { token: meeraToken });
+  assert.equal(campFilter.body.data.pagination.total, 1);
+  assert.equal(campFilter.body.data.enquiries[0].name, 'Neha Meta');
+  assert.equal(campFilter.body.data.enquiries[0].formTag, 'S26');
+  assert.equal(campFilter.body.data.enquiries[0].secondaryPhone, '');
+
+  const platFilter = await call('GET', '/admin/enquiries?platform=Facebook', { token: adminToken });
+  assert.equal(platFilter.body.data.pagination.total, 1);
+  assert.equal(platFilter.body.data.enquiries[0].name, 'Rohan Meta');
+
+  const searchCamp = await call('GET', '/pa/enquiries?search=MBA%20Drive', { token: meeraToken });
+  assert.equal(searchCamp.body.data.pagination.total, 1);
+  assert.equal(searchCamp.body.data.enquiries[0].name, 'Rohan Meta');
+
+  const badSource = await call('GET', '/admin/enquiries?source=TIKTOK', { token: adminToken });
+  assert.equal(badSource.status, 400);
+
+  // PA can mark Meta lead as CONTACTED with audit history
+  const nehaId = campFilter.body.data.enquiries[0].id;
+  const markMeta = await call('PATCH', `/pa/enquiries/${nehaId}/status`, { token: meeraToken, body: { status: 'CONTACTED' } });
+  assert.equal(markMeta.status, 200);
+  assert.equal(markMeta.body.data.enquiry.status, 'CONTACTED');
+  assert.equal(markMeta.body.data.enquiry.contactedBy.name, 'Meera PA');
+  assert.equal(markMeta.body.data.enquiry.source, 'META');
+
+  const nehaDetail = await call('GET', `/admin/enquiries/${nehaId}`, { token: adminToken });
+  assert.equal(nehaDetail.status, 200);
+  assert.equal(nehaDetail.body.data.history.length, 1);
+  assert.equal(nehaDetail.body.data.enquiry.metaCustomFields.City, 'Kochi');
+
+  // Admin dashboard stats report metaTotal & formTotal
+  const dashStats = await call('GET', '/admin/dashboard/stats', { token: adminToken });
+  assert.equal(dashStats.body.data.overall.metaTotal, 2);
+  assert.equal(dashStats.body.data.overall.formTotal, 1);
+
+  await call('DELETE', `/admin/pa/${meeraPaId}`, { token: adminToken });
 });

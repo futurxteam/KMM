@@ -99,7 +99,7 @@ export const dashboardStats = asyncHandler(async (req, res) => {
     Enquiry.countDocuments({ status: 'CONTACTED', contactedAt: today }),
     Enquiry.countDocuments({ status: 'CONTACTED', contactedBy: req.user.id }),
     Enquiry.countDocuments({ status: 'CONTACTED', contactedBy: req.user.id, contactedAt: today }),
-    Enquiry.find({}).sort({ createdAt: -1 }).limit(8).select('name course status createdAt phone').lean(),
+    Enquiry.find({}).sort({ createdAt: -1 }).limit(8).select('name course source campaignName platform status createdAt phone').lean(),
     ContactActivity.find({}).sort({ createdAt: -1, _id: -1 }).limit(8).lean(),
     Enquiry.aggregate([
       { $group: { _id: '$course', count: { $sum: 1 }, contacted: { $sum: { $cond: [{ $eq: ['$status', 'CONTACTED'] }, 1, 0] } } } },
@@ -110,7 +110,17 @@ export const dashboardStats = asyncHandler(async (req, res) => {
   ok(res, {
     totals: { total, contacted, notContacted: total - contacted, contactedToday, completionPct: pct(contacted, total) },
     mine: { contacted: mine, contactedToday: mineToday },
-    recentEnquiries: recentEnquiries.map((e) => ({ id: e._id, name: e.name, phone: e.phone, course: e.course, status: e.status, createdAt: e.createdAt })),
+    recentEnquiries: recentEnquiries.map((e) => ({
+      id: e._id,
+      name: e.name,
+      phone: e.phone,
+      course: e.course,
+      source: e.source === 'META' ? 'META' : 'ENQUIRY_FORM',
+      campaignName: e.campaignName || '',
+      platform: e.platform || '',
+      status: e.status,
+      createdAt: e.createdAt,
+    })),
     recentActivity: activity.map((a) => ({
       id: a._id, student: a.enquiryName, course: a.course, paName: a.paName, action: a.newStatus, at: a.createdAt,
     })),

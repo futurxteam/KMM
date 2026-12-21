@@ -19,15 +19,29 @@ export const authenticate = asyncHandler(async (req, _res, next) => {
   }
   if (!isObjectId(decoded.sub)) throw new ApiError(401, 'Invalid token');
 
-  // Role comes from the signed token and the account is re-checked against the database on every request.
-  if (decoded.role === ROLES.ADMIN) {
+  // Role/userType comes from the signed token and the account is re-checked against the database on every request.
+  const userType = decoded.userType || decoded.role;
+  if (userType === ROLES.ADMIN) {
     const admin = await Admin.findById(decoded.sub);
     if (!admin || !admin.isActive) throw new ApiError(401, 'Account not found or deactivated');
-    req.user = { id: admin._id.toString(), name: admin.name, username: admin.email, email: admin.email, role: ROLES.ADMIN };
-  } else if (decoded.role === ROLES.PA) {
+    req.user = {
+      id: admin._id.toString(),
+      name: admin.name,
+      username: admin.email,
+      email: admin.email,
+      role: ROLES.ADMIN,
+      userType: ROLES.ADMIN,
+    };
+  } else if (userType === ROLES.PA) {
     const pa = await PA.findById(decoded.sub);
     if (!pa || !pa.isActive) throw new ApiError(401, 'Account not found or deactivated');
-    req.user = { id: pa._id.toString(), name: pa.name, username: pa.username, role: ROLES.PA };
+    req.user = {
+      id: pa._id.toString(),
+      name: pa.name,
+      username: pa.username,
+      role: ROLES.PA,
+      userType: ROLES.PA,
+    };
   } else {
     throw new ApiError(401, 'Invalid token');
   }

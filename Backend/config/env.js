@@ -10,6 +10,12 @@ const env = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
   // Used only by POST /api/auth/setup-admin (header x-setup-key). Never sent to the frontend.
   adminSetupKey: process.env.ADMIN_SETUP_KEY,
+  // Optional Meta Lead Ads fallbacks & webhook verify token
+  metaPageId: process.env.META_PAGE_ID || '',
+  metaAdAccountId: process.env.META_AD_ACCOUNT_ID || '',
+  metaAccessToken: process.env.META_PAGE_ACCESS_TOKEN || '',
+  metaGraphVersion: process.env.META_GRAPH_VERSION || 'v21.0',
+  metaWebhookVerifyToken: process.env.META_WEBHOOK_VERIFY_TOKEN || 'kmm_meta_leadgen_webhook_2026',
   corsOrigins: (process.env.CORS_ORIGINS || 'http://localhost:5173')
     .split(',')
     .map((s) => s.trim())

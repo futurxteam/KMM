@@ -30,14 +30,16 @@ export const stats = asyncHandler(async (req, res) => {
   const match = createdAtMatch(range);
   const C = { status: 'CONTACTED' };
 
-  const [total, today, month, year, contacted, filteredTotal, filteredContacted, first, courses] = await Promise.all([
+  const [total, today, month, year, contacted, metaTotal, filteredTotal, filteredContacted, filteredMeta, first, courses] = await Promise.all([
     Enquiry.countDocuments({}),
     Enquiry.countDocuments({ createdAt: { $gte: todayStart(now), $lt: tomorrowStart(now) } }),
     Enquiry.countDocuments({ createdAt: { $gte: monthStart(now), $lt: tomorrowStart(now) } }),
     Enquiry.countDocuments({ createdAt: { $gte: yearStart(now), $lt: tomorrowStart(now) } }),
     Enquiry.countDocuments(C),
+    Enquiry.countDocuments({ source: 'META' }),
     Enquiry.countDocuments(match),
     Enquiry.countDocuments({ ...match, ...C }),
+    Enquiry.countDocuments({ ...match, source: 'META' }),
     range ? null : Enquiry.findOne({}).sort({ createdAt: 1 }).select('createdAt').lean(),
     courseCounts(match),
   ]);
@@ -58,12 +60,16 @@ export const stats = asyncHandler(async (req, res) => {
     overall: {
       total, today, month, year, contacted, notContacted: total - contacted,
       completionPct: pct(contacted, total),
+      metaTotal,
+      formTotal: Math.max(0, total - metaTotal),
     },
     filtered: {
       total: filteredTotal,
       contacted: filteredContacted,
       notContacted: filteredTotal - filteredContacted,
       completionPct: pct(filteredContacted, filteredTotal),
+      metaTotal: filteredMeta,
+      formTotal: Math.max(0, filteredTotal - filteredMeta),
       avgDaily,
       daysInRange: days,
       mostPopularCourse: mostPopular,
@@ -160,12 +166,22 @@ export const monthlyTrends = asyncHandler(async (_req, res) => {
 
 export const recentActivity = asyncHandler(async (_req, res) => {
   const [recentEnquiries, paActivity] = await Promise.all([
-    Enquiry.find({}).sort({ createdAt: -1 }).limit(8).select('name course status createdAt phone').lean(),
+    Enquiry.find({}).sort({ createdAt: -1 }).limit(8).select('name course source campaignName platform status createdAt phone').lean(),
     Enquiry.find({ status: 'CONTACTED', contactedBy: { $ne: null }, contactedAt: { $ne: null } })
       .sort({ contactedAt: -1 }).limit(8).select('name course contactedByName contactedAt').lean(),
   ]);
   ok(res, {
-    recentEnquiries: recentEnquiries.map((e) => ({ id: e._id, name: e.name, phone: e.phone, course: e.course, status: e.status, createdAt: e.createdAt })),
+    recentEnquiries: recentEnquiries.map((e) => ({
+      id: e._id,
+      name: e.name,
+      phone: e.phone,
+      course: e.course,
+      source: e.source === 'META' ? 'META' : 'ENQUIRY_FORM',
+      campaignName: e.campaignName || '',
+      platform: e.platform || '',
+      status: e.status,
+      createdAt: e.createdAt,
+    })),
     paActivity: paActivity.map((e) => ({ id: e._id, student: e.name, course: e.course, paName: e.contactedByName || 'Unknown PA', contactedAt: e.contactedAt })),
   });
 });

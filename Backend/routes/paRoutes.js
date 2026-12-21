@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authenticate, authorize, ROLES } from '../middleware/auth.js';
-import { listEnquiries, enquiryCourseNames } from '../controllers/enquiryController.js';
+import { listEnquiries, enquiryCourseNames, enquiryFilterOptions } from '../controllers/enquiryController.js';
 import { changeStatus, dashboardStats, getDetails } from '../controllers/contactController.js';
 import { ok } from '../utils/response.js';
 
@@ -13,8 +13,8 @@ router.get('/ping', (req, res) => ok(res, { user: req.user }, 'PA access granted
 router.get('/dashboard/stats', dashboardStats);
 router.get('/enquiries', listEnquiries);
 router.get('/enquiries/courses', enquiryCourseNames);
+router.get('/enquiries/filters', enquiryFilterOptions);
 router.get('/enquiries/:id', getDetails);
 router.patch('/enquiries/:id/status', changeStatus);
 
 export default router;
-

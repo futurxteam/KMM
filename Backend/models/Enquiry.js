@@ -5,24 +5,71 @@ export const ENQUIRY_STATUS = Object.freeze({
   CONTACTED: 'CONTACTED',
 });
 
-const phoneField = (label) => ({
-  type: String,
-  required: [true, `${label} is required`],
-  trim: true,
-  match: [/^[6-9]\d{9}$/, `${label} must be a valid 10-digit Indian mobile number`],
+export const ENQUIRY_SOURCE = Object.freeze({
+  ENQUIRY_FORM: 'ENQUIRY_FORM',
+  META: 'META',
 });
+
+const INDIAN_MOBILE_RX = /^[6-9]\d{9}$/;
+const META_PHONE_RX = /^([6-9]\d{9}|\+?\d{7,15})$/;
 
 const enquirySchema = new mongoose.Schema(
   {
+    source: {
+      type: String,
+      enum: Object.values(ENQUIRY_SOURCE),
+      default: ENQUIRY_SOURCE.ENQUIRY_FORM,
+      index: true,
+    },
     name: { type: String, required: [true, 'Name is required'], trim: true, maxlength: 100 },
-    phone: phoneField('Phone number'),
-    secondaryPhone: phoneField('Secondary phone number'),
-    // Course NAME SNAPSHOT: stored at submission time and never updated, so renaming,
-    // deactivating or deleting a Course does not alter historical enquiries.
+    phone: {
+      type: String,
+      trim: true,
+      default: '',
+      validate: {
+        validator(val) {
+          if (this.source === ENQUIRY_SOURCE.META) {
+            return !val || META_PHONE_RX.test(val);
+          }
+          return Boolean(val) && INDIAN_MOBILE_RX.test(val);
+        },
+        message: 'Phone number must be a valid mobile number',
+      },
+    },
+    normalizedPhone: { type: String, trim: true, default: '', index: true },
+    secondaryPhone: {
+      type: String,
+      trim: true,
+      default: '',
+      validate: {
+        validator(val) {
+          if (this.source === ENQUIRY_SOURCE.META) {
+            return !val || META_PHONE_RX.test(val);
+          }
+          return Boolean(val) && INDIAN_MOBILE_RX.test(val);
+        },
+        message: 'Secondary phone number must be a valid 10-digit Indian mobile number',
+      },
+    },
+    // Course NAME SNAPSHOT: stored at submission/ingestion time and never auto-overwritten on course rename/delete.
     course: { type: String, required: [true, 'Course is required'], trim: true },
     courseId: { type: mongoose.Schema.Types.ObjectId, ref: 'Course', default: null },
     email: { type: String, trim: true, lowercase: true, default: '' },
-    notes: { type: String, trim: true, maxlength: 1000, default: '' },
+    notes: { type: String, trim: true, maxlength: 2000, default: '' },
+
+    // Meta Lead Ads Attribution Metadata (populated when source === 'META')
+    metaLeadId: { type: String, trim: true },
+    campaignId: { type: String, trim: true, default: '' },
+    campaignName: { type: String, trim: true, default: '', index: true },
+    adsetName: { type: String, trim: true, default: '' },
+    adName: { type: String, trim: true, default: '' },
+    formId: { type: String, trim: true, default: '', index: true },
+    formName: { type: String, trim: true, default: '' },
+    formTag: { type: String, trim: true, default: '' },
+    platform: { type: String, trim: true, default: '' },
+    metaCreatedTime: { type: Date, default: null },
+    metaCustomFields: { type: mongoose.Schema.Types.Mixed, default: {} },
+
     status: {
       type: String,
       enum: Object.values(ENQUIRY_STATUS),
@@ -37,12 +84,27 @@ const enquirySchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+enquirySchema.pre('save', function syncNormalizedPhone() {
+  if (this.phone) {
+    const digits = String(this.phone).replace(/\D/g, '');
+    this.normalizedPhone = digits.length >= 10 ? digits.slice(-10) : digits;
+  } else {
+    this.normalizedPhone = '';
+  }
+});
+
 enquirySchema.index({ createdAt: -1 });
 enquirySchema.index({ status: 1, createdAt: -1 });
+enquirySchema.index({ source: 1, createdAt: -1 });
+enquirySchema.index({ campaignName: 1, createdAt: -1 });
 enquirySchema.index({ course: 1, createdAt: -1 });
 enquirySchema.index({ contactedAt: -1 });
 enquirySchema.index({ contactedBy: 1, contactedAt: -1 });
 enquirySchema.index({ phone: 1 });
 enquirySchema.index({ secondaryPhone: 1 });
+enquirySchema.index(
+  { metaLeadId: 1 },
+  { unique: true, partialFilterExpression: { metaLeadId: { $type: 'string', $gt: '' } } }
+);
 
 export default mongoose.model('Enquiry', enquirySchema);

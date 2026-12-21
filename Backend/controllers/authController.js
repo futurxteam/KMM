@@ -24,7 +24,22 @@ const requireStrings = (body, fields) => {
 
 const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', 10);
 
-const adminUser = (a) => ({ id: a._id, name: a.name, username: a.email, email: a.email, role: ROLES.ADMIN });
+const adminUser = (a) => ({
+  id: a._id,
+  name: a.name,
+  username: a.email,
+  email: a.email,
+  role: ROLES.ADMIN,
+  userType: ROLES.ADMIN,
+});
+
+const paUser = (pa) => ({
+  id: pa._id,
+  name: pa.name,
+  username: pa.username,
+  role: ROLES.PA,
+  userType: ROLES.PA,
+});
 
 /**
  * One-time bootstrap of the first Admin.
@@ -60,6 +75,45 @@ export const setupAdmin = asyncHandler(async (req, res) => {
   ok(res, { admin }, 'Initial admin created', 201);
 });
 
+export const login = asyncHandler(async (req, res) => {
+  const rawIdentifier = req.body?.identifier ?? req.body?.username ?? req.body?.email;
+  requireStrings({ username: rawIdentifier, password: req.body?.password }, ['username', 'password']);
+  const identifier = rawIdentifier.trim().toLowerCase();
+  const password = req.body.password;
+
+  const [admin, pa] = await Promise.all([
+    Admin.findOne({ email: identifier }).select('+password'),
+    PA.findOne({ username: identifier }).select('+password'),
+  ]);
+
+  if (!admin && !pa) {
+    await bcrypt.compare(password, DUMMY_HASH);
+    throw new ApiError(401, 'Invalid credentials');
+  }
+
+  if (admin) {
+    const adminMatch = await bcrypt.compare(password, admin.password);
+    if (adminMatch) {
+      if (!admin.isActive) throw new ApiError(403, 'This account has been deactivated');
+      Admin.updateOne({ _id: admin._id }, { lastLoginAt: new Date() }).catch(() => {});
+      const token = signToken({ sub: admin._id.toString(), role: ROLES.ADMIN, userType: ROLES.ADMIN });
+      return ok(res, { token, user: adminUser(admin), userType: ROLES.ADMIN }, 'Login successful');
+    }
+  }
+
+  if (pa) {
+    const paMatch = await bcrypt.compare(password, pa.password);
+    if (paMatch) {
+      if (!pa.isActive) throw new ApiError(403, 'This account has been deactivated');
+      PA.updateOne({ _id: pa._id }, { lastLoginAt: new Date() }).catch(() => {});
+      const token = signToken({ sub: pa._id.toString(), role: ROLES.PA, userType: ROLES.PA });
+      return ok(res, { token, user: paUser(pa), userType: ROLES.PA }, 'Login successful');
+    }
+  }
+
+  throw new ApiError(401, 'Invalid credentials');
+});
+
 export const adminLogin = asyncHandler(async (req, res) => {
   const identifier = req.body?.email ?? req.body?.username;
   requireStrings({ email: identifier, password: req.body?.password }, ['email', 'password']);
@@ -71,8 +125,8 @@ export const adminLogin = asyncHandler(async (req, res) => {
   if (!admin.isActive) throw new ApiError(403, 'This account has been deactivated');
 
   Admin.updateOne({ _id: admin._id }, { lastLoginAt: new Date() }).catch(() => {});
-  const token = signToken({ sub: admin._id.toString(), role: ROLES.ADMIN });
-  ok(res, { token, user: adminUser(admin) }, 'Login successful');
+  const token = signToken({ sub: admin._id.toString(), role: ROLES.ADMIN, userType: ROLES.ADMIN });
+  ok(res, { token, user: adminUser(admin), userType: ROLES.ADMIN }, 'Login successful');
 });
 
 export const paLogin = asyncHandler(async (req, res) => {
@@ -84,8 +138,8 @@ export const paLogin = asyncHandler(async (req, res) => {
   if (!pa.isActive) throw new ApiError(403, 'This account has been deactivated');
 
   PA.updateOne({ _id: pa._id }, { lastLoginAt: new Date() }).catch(() => {});
-  const token = signToken({ sub: pa._id.toString(), role: ROLES.PA });
-  ok(res, { token, user: { id: pa._id, name: pa.name, username: pa.username, role: ROLES.PA } }, 'Login successful');
+  const token = signToken({ sub: pa._id.toString(), role: ROLES.PA, userType: ROLES.PA });
+  ok(res, { token, user: paUser(pa), userType: ROLES.PA }, 'Login successful');
 });
 
 export const me = (req, res) => ok(res, { user: req.user });
