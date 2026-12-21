@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { TOKEN_KEY } from '../utils/constants'
+import { isTokenExpired } from '../utils/token'
 
 const DEFAULT_API_BASE_URL = 'https://kmm-2.onrender.com/api'
 
@@ -20,8 +21,28 @@ const api = axios.create({
 })
 
 api.interceptors.request.use((config) => {
+  const url = config.url || ''
+  const isLoginRequest = url.includes('/login')
   const token = localStorage.getItem(TOKEN_KEY)
-  if (token) config.headers.Authorization = `Bearer ${token}`
+
+  if (token) {
+    if (isTokenExpired(token)) {
+      localStorage.removeItem(TOKEN_KEY)
+      if (!isLoginRequest) {
+        window.dispatchEvent(new CustomEvent('auth:expired'))
+        const expiredError = new Error('Session expired, please log in again')
+        expiredError.config = config
+        expiredError.response = {
+          status: 401,
+          data: { success: false, message: 'Session expired, please log in again' },
+        }
+        return Promise.reject(expiredError)
+      }
+    } else if (!isLoginRequest) {
+      config.headers.Authorization = `Bearer ${token}`
+    }
+  }
+
   return config
 })
 

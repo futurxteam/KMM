@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Inbox, UserCheck, RotateCcw, Eye } from 'lucide-react'
 import { Card, EmptyState, ErrorState, Spinner } from '../../components/ui/Common'
-import { StatusBadge } from '../../components/ui/Badges'
+import { SourceBadge, StatusBadge } from '../../components/ui/Badges'
 import Pagination from '../../components/ui/Pagination'
 import { isFilterReady } from '../../utils/dateFilterUtils'
 import EnquiryFilterBar from '../../components/ui/EnquiryFilterBar'
@@ -14,7 +14,7 @@ import { useToast } from '../../components/ui/Toast'
 import useAsync from '../../hooks/useAsync'
 import {
   listPAEnquiries,
-  getPAEnquiryCourses,
+  getPAEnquiryFilterOptions,
   getPAEnquiryDetails,
   updateEnquiryStatus,
 } from '../../services/paService'
@@ -27,9 +27,15 @@ export default function PAEnquiriesPage() {
   const toast = useToast()
   const [searchParams] = useSearchParams()
   const initialStatus = searchParams.get('status') || ''
+  const initialSource = searchParams.get('source') || ''
+  const initialCampaign = searchParams.get('campaign') || ''
 
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
+  const [source, setSource] = useState(['ENQUIRY_FORM', 'META'].includes(initialSource) ? initialSource : '')
+  const [campaign, setCampaign] = useState(initialCampaign)
+  const [formId, setFormId] = useState('')
+  const [platform, setPlatform] = useState('')
   const [course, setCourse] = useState('')
   const [status, setStatus] = useState(
     ['NOT_CONTACTED', 'CONTACTED'].includes(initialStatus) ? initialStatus : ''
@@ -58,14 +64,14 @@ export default function PAEnquiriesPage() {
   }, [searchInput])
 
   const ready = isFilterReady(date)
-  const params = { search, course, status, sort, page, limit, ...date }
+  const params = { search, source, campaign, formId, platform, course, status, sort, page, limit, ...date }
   const key = JSON.stringify(params)
 
   const { data, loading, error, reload, setData } = useAsync(
     () => (ready ? listPAEnquiries(params) : Promise.resolve(null)),
     [key]
   )
-  const courses = useAsync(() => getPAEnquiryCourses(), [])
+  const filterOpts = useAsync(() => getPAEnquiryFilterOptions(), [])
 
   const reset = (setter) => (v) => {
     setter(v)
@@ -129,7 +135,7 @@ export default function PAEnquiriesPage() {
       <div>
         <h2 className="text-xl font-bold text-slate-900">Enquiries Pool</h2>
         <p className="text-sm text-slate-500">
-          Shared pool of student enquiries. All active PAs can view and contact any enquiry.
+          Shared pool of website form enquiries and Meta Lead Ads. Filter by campaign, source, or course.
         </p>
       </div>
 
@@ -137,9 +143,21 @@ export default function PAEnquiriesPage() {
         <EnquiryFilterBar
           searchInput={searchInput}
           onSearchChange={setSearchInput}
+          source={source}
+          onSourceChange={reset(setSource)}
+          campaign={campaign}
+          onCampaignChange={reset(setCampaign)}
+          campaigns={filterOpts.data?.campaigns || []}
+          formId={formId}
+          onFormIdChange={reset(setFormId)}
+          forms={filterOpts.data?.forms || []}
+          platform={platform}
+          onPlatformChange={reset(setPlatform)}
+          platforms={filterOpts.data?.platforms || []}
+          counts={filterOpts.data?.counts || null}
           course={course}
           onCourseChange={reset(setCourse)}
-          courses={courses.data?.courses || []}
+          courses={filterOpts.data?.courses || []}
           status={status}
           onStatusChange={reset(setStatus)}
           date={date}
@@ -164,9 +182,9 @@ export default function PAEnquiriesPage() {
             icon={Inbox}
             title="No enquiries found"
             message={
-              search || course || status || date.preset !== 'all' || date.year
-                ? 'Try adjusting your search or filters.'
-                : 'Shared enquiries will appear here once submitted.'
+              search || source || campaign || formId || platform || course || status || date.preset !== 'all' || date.year
+                ? 'Try adjusting your search or campaign filters.'
+                : 'Shared enquiries will appear here once submitted or synced.'
             }
           />
         ) : (
@@ -191,8 +209,9 @@ export default function PAEnquiriesPage() {
                 <thead className="bg-slate-50">
                   <tr>
                     <th className="th">Student</th>
+                    <th className="th">Source / Campaign</th>
                     <th className="th">Primary Phone</th>
-                    <th className="th">Secondary Phone</th>
+                    <th className="th hidden 2xl:table-cell">Secondary Phone</th>
                     <th className="th">Course</th>
                     <th className="th hidden xl:table-cell">Email</th>
                     <th className="th hidden lg:table-cell">Notes</th>
@@ -228,10 +247,32 @@ export default function PAEnquiriesPage() {
                             {e.name}
                           </button>
                         </td>
+                        <td className="td max-w-[210px]">
+                          <div className="flex flex-col items-start gap-1">
+                            <SourceBadge source={e.source} platform={e.platform} />
+                            {e.source === 'META' && (e.campaignName || e.formTag || e.formName) && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (e.campaignName) {
+                                    setSource('META')
+                                    setCampaign(e.campaignName)
+                                    setPage(1)
+                                  }
+                                }}
+                                className="max-w-[195px] truncate text-left text-[11px] font-medium text-slate-600 hover:text-brand-600 hover:underline"
+                                title={e.campaignName || e.formName}
+                              >
+                                {e.campaignName || e.formName}
+                                {e.formTag ? ` · ${e.formTag}` : ''}
+                              </button>
+                            )}
+                          </div>
+                        </td>
                         <td className="td whitespace-nowrap">
                           <PhoneAction phone={e.phone} label="Primary Phone" />
                         </td>
-                        <td className="td whitespace-nowrap">
+                        <td className="td hidden whitespace-nowrap 2xl:table-cell">
                           <PhoneAction phone={e.secondaryPhone} label="Secondary Phone" />
                         </td>
                         <td className="td whitespace-nowrap">{e.course}</td>

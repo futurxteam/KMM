@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { ArrowDown, ArrowUp, Inbox, Eye } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { ArrowDown, ArrowUp, Inbox, Eye, Loader2, Megaphone, RefreshCw } from 'lucide-react'
 import { Card, EmptyState, ErrorState, Spinner } from '../../components/ui/Common'
-import { StatusBadge } from '../../components/ui/Badges'
+import { SourceBadge, StatusBadge } from '../../components/ui/Badges'
 import Pagination from '../../components/ui/Pagination'
 import { isFilterReady } from '../../utils/dateFilterUtils'
 import EnquiryFilterBar from '../../components/ui/EnquiryFilterBar'
@@ -10,7 +11,12 @@ import { EnquiryDetailModal } from '../../components/ui/EnquiryDetailModal'
 import { PhoneAction } from '../../components/ui/PhoneAction'
 import { useToast } from '../../components/ui/Toast'
 import useAsync from '../../hooks/useAsync'
-import { listEnquiries, listEnquiryCourses, getEnquiryDetails } from '../../services/adminService'
+import {
+  listEnquiries,
+  getEnquiryFilterOptions,
+  getEnquiryDetails,
+  metaService,
+} from '../../services/adminService'
 import { getErrorInfo } from '../../services/api'
 import { fmtDateTime } from '../../utils/format'
 
@@ -18,14 +24,24 @@ const NOTE_LIMIT = 30
 
 export default function EnquiriesPage() {
   const toast = useToast()
+  const [searchParams] = useSearchParams()
+  const initialSource = searchParams.get('source') || ''
+  const initialCampaign = searchParams.get('campaign') || ''
+
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
+  const [source, setSource] = useState(['ENQUIRY_FORM', 'META'].includes(initialSource) ? initialSource : '')
+  const [campaign, setCampaign] = useState(initialCampaign)
+  const [formId, setFormId] = useState('')
+  const [platform, setPlatform] = useState('')
   const [course, setCourse] = useState('')
   const [status, setStatus] = useState('')
   const [date, setDate] = useState({ preset: 'all' })
   const [sort, setSort] = useState('desc')
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
+
+  const [syncingMeta, setSyncingMeta] = useState(false)
 
   // Details & History modal
   const [detailId, setDetailId] = useState(null)
@@ -42,10 +58,13 @@ export default function EnquiriesPage() {
   }, [searchInput])
 
   const ready = isFilterReady(date)
-  const params = { search, course, status, sort, page, limit, ...date }
+  const params = { search, source, campaign, formId, platform, course, status, sort, page, limit, ...date }
   const key = JSON.stringify(params)
-  const { data, loading, error, reload } = useAsync(() => (ready ? listEnquiries(params) : Promise.resolve(null)), [key])
-  const courses = useAsync(() => listEnquiryCourses(), [])
+  const { data, loading, error, reload } = useAsync(
+    () => (ready ? listEnquiries(params) : Promise.resolve(null)),
+    [key]
+  )
+  const filterOpts = useAsync(() => getEnquiryFilterOptions(), [])
 
   const reset = (setter) => (v) => {
     setter(v)
@@ -53,6 +72,24 @@ export default function EnquiriesPage() {
   }
   const rows = data?.enquiries || []
   const pg = data?.pagination
+
+  const handleQuickMetaSync = async () => {
+    setSyncingMeta(true)
+    try {
+      const res = await metaService.syncNow()
+      toast.success(
+        res?.addedCount > 0
+          ? `Synced ${res.addedCount} new Meta lead(s) into the Enquiries Pool!`
+          : res?.message || 'Meta Leads pool is already up to date'
+      )
+      reload()
+      filterOpts.reload()
+    } catch (err) {
+      toast.error(getErrorInfo(err).message)
+    } finally {
+      setSyncingMeta(false)
+    }
+  }
 
   const openDetails = async (id) => {
     setDetailId(id)
@@ -70,20 +107,49 @@ export default function EnquiriesPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900">Enquiries</h2>
-        <p className="text-sm text-slate-500">
-          Every enquiry submitted through the public form. Tap any enquiry to inspect complete contact audit history.
-        </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">Enquiries Pool</h2>
+          <p className="text-sm text-slate-500">
+            Unified pool of website form enquiries and Meta Lead Ads. Filter by source, campaign, or course.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to="/admin/meta-sync" className="btn-secondary !min-h-[38px] !px-3 text-xs sm:text-sm">
+            <Megaphone className="h-4 w-4 text-brand-600" />
+            <span>Meta Sync Settings</span>
+          </Link>
+          <button
+            type="button"
+            onClick={handleQuickMetaSync}
+            disabled={syncingMeta}
+            className="btn-primary !min-h-[38px] !px-3 text-xs sm:text-sm"
+          >
+            {syncingMeta ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+            <span>{syncingMeta ? 'Syncing Meta…' : 'Sync Meta Leads'}</span>
+          </button>
+        </div>
       </div>
 
       <Card padded={false}>
         <EnquiryFilterBar
           searchInput={searchInput}
           onSearchChange={setSearchInput}
+          source={source}
+          onSourceChange={reset(setSource)}
+          campaign={campaign}
+          onCampaignChange={reset(setCampaign)}
+          campaigns={filterOpts.data?.campaigns || []}
+          formId={formId}
+          onFormIdChange={reset(setFormId)}
+          forms={filterOpts.data?.forms || []}
+          platform={platform}
+          onPlatformChange={reset(setPlatform)}
+          platforms={filterOpts.data?.platforms || []}
+          counts={filterOpts.data?.counts || null}
           course={course}
           onCourseChange={reset(setCourse)}
-          courses={courses.data?.courses || []}
+          courses={filterOpts.data?.courses || []}
           status={status}
           onStatusChange={reset(setStatus)}
           date={date}
@@ -107,9 +173,9 @@ export default function EnquiriesPage() {
             icon={Inbox}
             title="No enquiries found"
             message={
-              search || course || status || date.preset !== 'all' || date.year
-                ? 'Try adjusting your search or filters.'
-                : 'Submissions from the public form will appear here.'
+              search || source || campaign || formId || platform || course || status || date.preset !== 'all' || date.year
+                ? 'Try adjusting your search or campaign filters.'
+                : 'Submissions from the website form and Meta Lead Ads will appear here.'
             }
           />
         ) : (
@@ -132,8 +198,9 @@ export default function EnquiriesPage() {
                 <thead className="bg-slate-50">
                   <tr>
                     <th className="th">Student</th>
+                    <th className="th">Source / Campaign</th>
                     <th className="th">Primary Phone</th>
-                    <th className="th">Secondary Phone</th>
+                    <th className="th hidden 2xl:table-cell">Secondary Phone</th>
                     <th className="th">Course</th>
                     <th className="th hidden xl:table-cell">Email</th>
                     <th className="th hidden lg:table-cell">Notes</th>
@@ -168,10 +235,32 @@ export default function EnquiriesPage() {
                           {e.name}
                         </button>
                       </td>
+                      <td className="td max-w-[210px]">
+                        <div className="flex flex-col items-start gap-1">
+                          <SourceBadge source={e.source} platform={e.platform} />
+                          {e.source === 'META' && (e.campaignName || e.formTag || e.formName) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (e.campaignName) {
+                                  setSource('META')
+                                  setCampaign(e.campaignName)
+                                  setPage(1)
+                                }
+                              }}
+                              className="max-w-[195px] truncate text-left text-[11px] font-medium text-slate-600 hover:text-brand-600 hover:underline"
+                              title={e.campaignName || e.formName}
+                            >
+                              {e.campaignName || e.formName}
+                              {e.formTag ? ` · ${e.formTag}` : ''}
+                            </button>
+                          )}
+                        </div>
+                      </td>
                       <td className="td whitespace-nowrap">
                         <PhoneAction phone={e.phone} label="Primary Phone" />
                       </td>
-                      <td className="td whitespace-nowrap">
+                      <td className="td hidden whitespace-nowrap 2xl:table-cell">
                         <PhoneAction phone={e.secondaryPhone} label="Secondary Phone" />
                       </td>
                       <td className="td whitespace-nowrap">{e.course}</td>

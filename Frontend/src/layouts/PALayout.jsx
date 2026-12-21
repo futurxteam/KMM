@@ -6,6 +6,7 @@ import Navbar from '../components/layout/Navbar'
 import { Spinner } from '../components/ui/Common'
 import { ToastProvider } from '../components/ui/Toast'
 import useAuth from '../hooks/useAuth'
+import { LOGIN_PATH } from '../utils/constants'
 
 const PA_NAV = [
   { to: '/pa/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -32,7 +33,7 @@ export default function PALayout() {
 
   const handleLogout = async () => {
     await logout()
-    navigate('/pa/login', { replace: true })
+    navigate(LOGIN_PATH, { replace: true })
   }
 
   return (

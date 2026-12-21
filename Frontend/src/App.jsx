@@ -6,16 +6,16 @@ import AdminLayout from './layouts/AdminLayout'
 import PALayout from './layouts/PALayout'
 import EnquiryPage from './pages/EnquiryPage'
 import LoginPage from './pages/LoginPage'
+import { LOGIN_PATH, ROLES } from './utils/constants'
 
 const DashboardPage = lazy(() => import('./pages/admin/DashboardPage'))
 const EnquiriesPage = lazy(() => import('./pages/admin/EnquiriesPage'))
+const MetaSyncPage = lazy(() => import('./pages/admin/MetaSyncPage'))
 const PAManagementPage = lazy(() => import('./pages/admin/PAManagementPage'))
 const CoursesPage = lazy(() => import('./pages/admin/CoursesPage'))
 
 const PADashboardPage = lazy(() => import('./pages/pa/PADashboardPage'))
 const PAEnquiriesPage = lazy(() => import('./pages/pa/PAEnquiriesPage'))
-
-import { ROLES } from './utils/constants'
 
 export default function App() {
   return (
@@ -24,8 +24,9 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Navigate to="/enquiry" replace />} />
           <Route path="/enquiry" element={<EnquiryPage />} />
-          <Route path="/admin/login" element={<LoginPage role={ROLES.ADMIN} />} />
-          <Route path="/pa/login" element={<LoginPage role={ROLES.PA} />} />
+          <Route path={LOGIN_PATH} element={<LoginPage />} />
+          <Route path="/admin/login" element={<Navigate to={LOGIN_PATH} replace />} />
+          <Route path="/pa/login" element={<Navigate to={LOGIN_PATH} replace />} />
 
           {/* Admin Protected Routes */}
           <Route
@@ -39,6 +40,7 @@ export default function App() {
             <Route index element={<Navigate to="dashboard" replace />} />
             <Route path="dashboard" element={<DashboardPage />} />
             <Route path="enquiries" element={<EnquiriesPage />} />
+            <Route path="meta-sync" element={<MetaSyncPage />} />
             <Route path="pa-management" element={<PAManagementPage />} />
             <Route path="courses" element={<CoursesPage />} />
           </Route>

@@ -15,7 +15,14 @@ export default function Modal({ open, title, onClose, children, footer, size = '
     }
   }, [open, onClose])
 
-  const width = size === 'sm' ? 'sm:max-w-sm' : size === 'lg' ? 'sm:max-w-2xl' : 'sm:max-w-lg'
+  const width =
+    size === 'sm'
+      ? 'sm:max-w-sm'
+      : size === 'xl'
+        ? 'sm:max-w-4xl'
+        : size === 'lg'
+          ? 'sm:max-w-2xl'
+          : 'sm:max-w-lg'
   return (
     <AnimatePresence>
       {open && (

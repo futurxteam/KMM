@@ -1,11 +1,12 @@
 import { useEffect } from 'react'
 import { NavLink } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { BookOpen, LayoutDashboard, LogOut, MessageSquareText, Users, X } from 'lucide-react'
+import { BookOpen, LayoutDashboard, LogOut, Megaphone, MessageSquareText, Users, X } from 'lucide-react'
 
 const NAV = [
   { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/admin/enquiries', label: 'Enquiries', icon: MessageSquareText },
+  { to: '/admin/meta-sync', label: 'Meta Lead Sync', icon: Megaphone },
   { to: '/admin/pa-management', label: 'PA Management', icon: Users },
   { to: '/admin/courses', label: 'Course Management', icon: BookOpen },
 ]

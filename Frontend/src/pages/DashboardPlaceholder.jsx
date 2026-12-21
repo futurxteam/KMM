@@ -1,7 +1,7 @@
 import { LogOut } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import useAuth from '../hooks/useAuth'
-import { LOGIN_BY_ROLE } from '../utils/constants'
+import { LOGIN_PATH } from '../utils/constants'
 
 // Temporary landing page; real dashboards arrive in Part 2.
 export default function DashboardPlaceholder() {
@@ -9,9 +9,8 @@ export default function DashboardPlaceholder() {
   const navigate = useNavigate()
 
   const handleLogout = async () => {
-    const role = user.role
     await logout()
-    navigate(LOGIN_BY_ROLE[role], { replace: true })
+    navigate(LOGIN_PATH, { replace: true })
   }
 
   return (

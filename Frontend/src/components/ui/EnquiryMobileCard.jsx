@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { ChevronDown, ChevronUp, Eye, RotateCcw, UserCheck } from 'lucide-react'
-import { StatusBadge } from './Badges'
+import { ChevronDown, ChevronUp, Eye, Megaphone, RotateCcw, UserCheck } from 'lucide-react'
+import { SourceBadge, StatusBadge } from './Badges'
 import { PhoneAction } from './PhoneAction'
 import { fmtDate, fmtDateTime } from '../../utils/format'
 
@@ -19,15 +19,36 @@ export default function EnquiryMobileCard({
     <article className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs transition hover:border-slate-300">
       {/* Header: Student Name + Status Badge */}
       <div className="flex items-start justify-between gap-2.5">
-        <button
-          type="button"
-          onClick={() => onOpenDetails(enquiry.id)}
-          className="min-w-0 text-left text-base font-bold text-slate-900 hover:text-brand-600"
-        >
-          <span className="break-words">{enquiry.name}</span>
-        </button>
+        <div className="min-w-0">
+          <button
+            type="button"
+            onClick={() => onOpenDetails(enquiry.id)}
+            className="min-w-0 text-left text-base font-bold text-slate-900 hover:text-brand-600"
+          >
+            <span className="break-words">{enquiry.name}</span>
+          </button>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <SourceBadge source={enquiry.source} platform={enquiry.platform} />
+            {enquiry.formTag && (
+              <span className="rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-700">
+                {enquiry.formTag}
+              </span>
+            )}
+          </div>
+        </div>
         <StatusBadge status={enquiry.status} />
       </div>
+
+      {/* Meta Campaign Banner (when lead is from Meta Ads) */}
+      {enquiry.source === 'META' && (enquiry.campaignName || enquiry.formName) && (
+        <div className="mt-2 flex items-center gap-1.5 rounded-lg border border-indigo-100 bg-indigo-50/50 px-2.5 py-1.5 text-[11px] text-indigo-900">
+          <Megaphone className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+          <span className="truncate font-medium">
+            {enquiry.campaignName || enquiry.formName}
+            {enquiry.campaignName && enquiry.formName ? ` · ${enquiry.formName}` : ''}
+          </span>
+        </div>
+      )}
 
       {/* Course & Submitted Date */}
       <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs">
@@ -41,10 +62,12 @@ export default function EnquiryMobileCard({
         </div>
       </div>
 
-      {/* Primary & Secondary Phone Actions */}
+      {/* Primary & Optional Secondary Phone Actions */}
       <div className="mt-2.5 space-y-2">
-        <PhoneAction phone={enquiry.phone} label="Primary Phone" variant="card" />
-        <PhoneAction phone={enquiry.secondaryPhone} label="Secondary Phone" variant="card" />
+        {enquiry.phone && <PhoneAction phone={enquiry.phone} label="Primary Phone" variant="card" />}
+        {enquiry.secondaryPhone && (
+          <PhoneAction phone={enquiry.secondaryPhone} label="Secondary Phone" variant="card" />
+        )}
       </div>
 
       {/* Contacted Attribution Banner */}
@@ -131,4 +154,3 @@ export default function EnquiryMobileCard({
     </article>
   )
 }
-

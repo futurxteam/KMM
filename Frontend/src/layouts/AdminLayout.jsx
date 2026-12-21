@@ -5,10 +5,12 @@ import Navbar from '../components/layout/Navbar'
 import { Spinner } from '../components/ui/Common'
 import { ToastProvider } from '../components/ui/Toast'
 import useAuth from '../hooks/useAuth'
+import { LOGIN_PATH } from '../utils/constants'
 
 const TITLES = {
   '/admin/dashboard': 'Dashboard',
   '/admin/enquiries': 'Enquiries',
+  '/admin/meta-sync': 'Meta Lead Sync',
   '/admin/pa-management': 'PA Management',
   '/admin/courses': 'Course Management',
 }
@@ -28,7 +30,7 @@ export default function AdminLayout() {
 
   const handleLogout = async () => {
     await logout()
-    navigate('/admin/login', { replace: true })
+    navigate(LOGIN_PATH, { replace: true })
   }
 
   return (

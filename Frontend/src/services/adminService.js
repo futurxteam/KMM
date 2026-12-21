@@ -17,6 +17,18 @@ export const getDashboard = {
 export const listEnquiries = (p) => api.get('/admin/enquiries', { params: clean(p) }).then(unwrap)
 export const getEnquiryDetails = (id) => api.get(`/admin/enquiries/${id}`).then(unwrap)
 export const listEnquiryCourses = () => api.get('/admin/enquiries/courses').then(unwrap)
+export const getEnquiryFilterOptions = () => api.get('/admin/enquiries/filters').then(unwrap)
+
+export const metaService = {
+  getConfig: () => api.get('/admin/meta/config').then(unwrap),
+  saveConfig: (b) => api.post('/admin/meta/config', b).then(unwrap),
+  fetchForms: (b = {}) => api.post('/admin/meta/fetch-forms', b, { timeout: 30000 }).then(unwrap),
+  saveForms: (forms) => api.post('/admin/meta/save-forms', { forms }).then(unwrap),
+  syncNow: (b = {}) => api.post('/admin/meta/sync', b, { timeout: 45000 }).then(unwrap),
+  previewFormLeads: (formId) => api.post('/admin/meta/preview-form-leads', { formId }, { timeout: 30000 }).then(unwrap),
+  importSelectedLeads: (leads) => api.post('/admin/meta/import-selected-leads', { leads }, { timeout: 30000 }).then(unwrap),
+  subscribeWebhook: () => api.post('/admin/meta/subscribe-webhook').then(unwrap),
+}
 
 export const listPAs = () => api.get('/admin/pa').then(unwrap)
 export const createPA = (b) => api.post('/admin/pa', b).then(unwrap)
@@ -27,4 +39,3 @@ export const listCoursesAdmin = () => api.get('/admin/courses').then(unwrap)
 export const createCourse = (b) => api.post('/admin/courses', b).then(unwrap)
 export const updateCourse = (id, b) => api.put(`/admin/courses/${id}`, b).then(unwrap)
 export const deleteCourse = (id) => api.delete(`/admin/courses/${id}`).then(unwrap)
-
