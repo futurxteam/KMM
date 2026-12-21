@@ -61,8 +61,7 @@ export default function LoginForm({ identifierLabel, identifierPlaceholder, onSu
   }
 
   const inputCls = (name) =>
-    `w-full rounded-lg border bg-white py-2.5 pl-10 pr-3 text-sm outline-none transition focus:ring-2 focus:ring-brand-500/40 ${
-      errors[name] ? 'border-red-400' : 'border-slate-300 focus:border-brand-500'
+    `w-full rounded-lg border bg-white py-2.5 pl-10 pr-3 text-sm outline-none transition focus:ring-2 focus:ring-brand-500/40 ${errors[name] ? 'border-red-400' : 'border-slate-300 focus:border-brand-500'
     }`
 
   return (
@@ -133,7 +132,7 @@ export default function LoginForm({ identifierLabel, identifierPlaceholder, onSu
       {/* 1-Click Demo Login */}
       <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-3.5">
         <p className="mb-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-          1-Click Demo Login
+          Click to Demo Login
         </p>
         <div className="grid grid-cols-2 gap-2.5">
           <button

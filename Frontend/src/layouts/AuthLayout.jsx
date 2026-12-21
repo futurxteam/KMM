@@ -2,8 +2,8 @@ import { Link } from 'react-router-dom'
 
 export default function AuthLayout({ title, subtitle, children, switchTo }) {
   return (
-    <div className="grid min-h-screen place-items-center bg-gradient-to-br from-brand-900 via-brand-700 to-brand-500 p-4">
-      <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl sm:p-8">
+    <div className="grid min-h-screen place-items-center bg-gradient-to-br from-white via-slate-50 to-brand-50 p-4">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xl sm:p-8">
         <div className="mb-6 text-center">
           <img
             src="/kmm.webp"
