@@ -16,10 +16,16 @@ const env = {
   metaAccessToken: process.env.META_PAGE_ACCESS_TOKEN || '',
   metaGraphVersion: process.env.META_GRAPH_VERSION || 'v21.0',
   metaWebhookVerifyToken: process.env.META_WEBHOOK_VERIFY_TOKEN || 'kmm_meta_leadgen_webhook_2026',
-  corsOrigins: (process.env.CORS_ORIGINS || 'http://localhost:5173')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean),
+  corsOrigins: Array.from(
+    new Set([
+      ...(process.env.CORS_ORIGINS || 'http://localhost:5173')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      'https://admissions.kmmcollege.edu.in',
+      'https://panel.kmmcollege.edu.in',
+    ])
+  ),
 };
 
 export const assertEnv = () => {
