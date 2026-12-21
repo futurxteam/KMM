@@ -1,16 +1,43 @@
 import { useState } from 'react'
-import { Eye, EyeOff, Loader2, AlertCircle, Lock, User } from 'lucide-react'
+import { Eye, EyeOff, Loader2, AlertCircle, Lock, User, ShieldCheck, UserCheck } from 'lucide-react'
+
+const DEMO_ACCOUNTS = {
+  admin: {
+    username: 'demo.admin@kmmcollege.com',
+    password: 'DemoAdmin@123',
+  },
+  pa: {
+    username: 'demo.pa',
+    password: 'DemoPA123',
+  },
+}
 
 export default function LoginForm({ identifierLabel, identifierPlaceholder, onSubmit, notice }) {
   const [values, setValues] = useState({ username: '', password: '' })
   const [errors, setErrors] = useState({})
   const [show, setShow] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [demoRole, setDemoRole] = useState('')
   const [serverError, setServerError] = useState('')
 
   const handleChange = (e) => {
     setValues((v) => ({ ...v, [e.target.name]: e.target.value }))
     setErrors((er) => ({ ...er, [e.target.name]: '' }))
+  }
+
+  const runLogin = async (credentials, roleTag = '') => {
+    setServerError('')
+    setDemoRole(roleTag)
+    setSubmitting(true)
+    try {
+      await onSubmit(credentials)
+    } catch (err) {
+      setServerError(
+        err.response ? err.response.data?.message || 'Login failed' : 'Unable to reach the server. Please try again.'
+      )
+      setSubmitting(false)
+      setDemoRole('')
+    }
   }
 
   const handleSubmit = async (e) => {
@@ -22,16 +49,15 @@ export default function LoginForm({ identifierLabel, identifierPlaceholder, onSu
     setErrors(errs)
     if (Object.keys(errs).length) return
 
-    setServerError('')
-    setSubmitting(true)
-    try {
-      await onSubmit({ username: values.username.trim(), password: values.password })
-    } catch (err) {
-      setServerError(
-        err.response ? err.response.data?.message || 'Login failed' : 'Unable to reach the server. Please try again.'
-      )
-      setSubmitting(false)
-    }
+    await runLogin({ username: values.username.trim(), password: values.password })
+  }
+
+  const handleDemoLogin = async (role) => {
+    if (submitting) return
+    const creds = DEMO_ACCOUNTS[role]
+    setValues(creds)
+    setErrors({})
+    await runLogin(creds, role)
   }
 
   const inputCls = (name) =>
@@ -100,10 +126,44 @@ export default function LoginForm({ identifierLabel, identifierPlaceholder, onSu
         disabled={submitting}
         className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-600 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-70"
       >
-        {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-        {submitting ? 'Signing in…' : 'Sign in'}
+        {submitting && !demoRole && <Loader2 className="h-4 w-4 animate-spin" />}
+        {submitting && !demoRole ? 'Signing in…' : 'Sign in'}
       </button>
+
+      {/* 1-Click Demo Login */}
+      <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-3.5">
+        <p className="mb-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          1-Click Demo Login
+        </p>
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => handleDemoLogin('admin')}
+            className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {submitting && demoRole === 'admin' ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <ShieldCheck className="h-3.5 w-3.5 text-brand-600" />
+            )}
+            <span>Demo Admin</span>
+          </button>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => handleDemoLogin('pa')}
+            className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {submitting && demoRole === 'pa' ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
+            )}
+            <span>Demo PA</span>
+          </button>
+        </div>
+      </div>
     </form>
   )
 }
-
