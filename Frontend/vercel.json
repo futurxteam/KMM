@@ -1,9 +1,77 @@
 {
-    "$schema": "https://openapi.vercel.sh/vercel.json",
-    "rewrites": [
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/",
+      "has": [
         {
-            "source": "/(.*)",
-            "destination": "/index.html"
+          "type": "host",
+          "value": "panel.kmmcollege.edu.in"
         }
-    ]
+      ],
+      "destination": "/login",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "admissions.kmmcollege.edu.in"
+        }
+      ],
+      "destination": "/enquiry",
+      "permanent": false
+    },
+    {
+      "source": "/login",
+      "has": [
+        {
+          "type": "host",
+          "value": "admissions.kmmcollege.edu.in"
+        }
+      ],
+      "destination": "https://panel.kmmcollege.edu.in/login",
+      "permanent": false
+    },
+    {
+      "source": "/admin/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "admissions.kmmcollege.edu.in"
+        }
+      ],
+      "destination": "https://panel.kmmcollege.edu.in/admin/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/pa/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "admissions.kmmcollege.edu.in"
+        }
+      ],
+      "destination": "https://panel.kmmcollege.edu.in/pa/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/enquiry",
+      "has": [
+        {
+          "type": "host",
+          "value": "panel.kmmcollege.edu.in"
+        }
+      ],
+      "destination": "https://admissions.kmmcollege.edu.in/enquiry",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
 }

@@ -17,12 +17,15 @@ const CoursesPage = lazy(() => import('./pages/admin/CoursesPage'))
 const PADashboardPage = lazy(() => import('./pages/pa/PADashboardPage'))
 const PAEnquiriesPage = lazy(() => import('./pages/pa/PAEnquiriesPage'))
 
+const isPanelHost = typeof window !== 'undefined' && window.location.hostname.startsWith('panel.')
+const DEFAULT_ROUTE = isPanelHost ? LOGIN_PATH : '/enquiry'
+
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
         <Routes>
-          <Route path="/" element={<Navigate to="/enquiry" replace />} />
+          <Route path="/" element={<Navigate to={DEFAULT_ROUTE} replace />} />
           <Route path="/enquiry" element={<EnquiryPage />} />
           <Route path={LOGIN_PATH} element={<LoginPage />} />
           <Route path="/admin/login" element={<Navigate to={LOGIN_PATH} replace />} />
@@ -59,7 +62,7 @@ export default function App() {
             <Route path="enquiries" element={<PAEnquiriesPage />} />
           </Route>
 
-          <Route path="*" element={<Navigate to="/enquiry" replace />} />
+          <Route path="*" element={<Navigate to={DEFAULT_ROUTE} replace />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>
