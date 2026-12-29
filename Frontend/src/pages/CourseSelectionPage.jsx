@@ -85,11 +85,11 @@ export default function CourseSelectionPage() {
         <div>
           {/* Header */}
           <header className="mx-auto max-w-2xl text-center">
-            <div className="mx-auto inline-flex items-center justify-center rounded-2xl border border-white/50 bg-white/85 px-4 py-2 shadow-lg backdrop-blur-md">
+            <div className="mx-auto mb-3 inline-flex items-center justify-center rounded-2xl border border-white/45 bg-white/60 px-5 py-2.5 shadow-lg backdrop-blur-md">
               <img
                 src="/kmm.webp"
                 alt="KMM College of Arts and Science"
-                className="h-12 w-auto object-contain sm:h-14"
+                className="h-14 w-auto object-contain sm:h-16"
               />
             </div>
             <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)] sm:text-4xl lg:text-5xl">
