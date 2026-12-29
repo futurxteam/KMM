@@ -101,7 +101,7 @@ export default function CourseSelectionPage() {
           </header>
 
           {/* Course Cards Area */}
-          <section className="mt-8 sm:mt-10" aria-label="Available courses">
+          <section className="mt-6 sm:mt-10" aria-label="Available courses">
             {loading ? (
               <div className="mx-auto flex max-w-md flex-col items-center justify-center rounded-2xl border border-white/25 bg-slate-950/60 px-6 py-14 text-center backdrop-blur-md">
                 <Loader2 className="h-8 w-8 animate-spin text-white" />
@@ -127,7 +127,7 @@ export default function CourseSelectionPage() {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-3 min-[375px]:grid-cols-2 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
                 {courses.map((course, idx) => {
                   const Icon = getCourseIcon(course.name, idx)
                   const isSelecting = selectedId === course.id
@@ -137,7 +137,7 @@ export default function CourseSelectionPage() {
                       type="button"
                       disabled={isSelecting}
                       onClick={() => handleSelect(course)}
-                      className={`group relative flex min-h-[128px] cursor-pointer flex-col items-center justify-center rounded-xl border p-4 text-center shadow-lg backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:border-white/85 hover:bg-white/80 hover:shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 active:scale-[0.99] disabled:opacity-80 sm:min-h-[144px] sm:p-5 ${
+                      className={`group relative flex min-h-[118px] cursor-pointer flex-col items-center justify-center rounded-xl border p-3.5 text-center shadow-lg backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:border-white/85 hover:bg-white/80 hover:shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 active:scale-[0.99] disabled:opacity-80 sm:min-h-[144px] sm:p-5 ${
                         isSelecting
                           ? 'border-brand-600 bg-white/85 ring-2 ring-brand-500/40'
                           : 'border-white/45 bg-white/55 text-slate-900'
@@ -154,11 +154,11 @@ export default function CourseSelectionPage() {
                         <Check className="h-3 w-3 stroke-[3]" />
                       </span>
 
-                      <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-50/90 text-brand-800 transition group-hover:bg-brand-600 group-hover:text-white">
-                        <Icon className="h-6 w-6" />
+                      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50/90 text-brand-800 transition group-hover:bg-brand-600 group-hover:text-white sm:h-11 sm:w-11">
+                        <Icon className="h-5 w-5 sm:h-6 sm:w-6" />
                       </div>
 
-                      <h2 className="mt-3 w-full break-words text-sm font-bold leading-snug text-slate-900 sm:text-base">
+                      <h2 className="mt-2.5 w-full break-words text-[13px] font-bold leading-snug text-slate-900 sm:mt-3 sm:text-base">
                         {course.name}
                       </h2>
                       {course.description && (
