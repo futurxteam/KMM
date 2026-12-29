@@ -10,6 +10,8 @@ const corsOptions = {
   origin: [
     'http://localhost:5173',
     'https://kmm-xwrn.vercel.app',
+    'https://panel.kmmcollege.edu.in',
+    'https://admissions.kmmcollege.edu.in/enquiry'
   ],
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
