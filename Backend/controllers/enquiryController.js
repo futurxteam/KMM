@@ -17,11 +17,10 @@ export const createEnquiry = asyncHandler(async (req, res) => {
   const phoneRaw = str(String(body.phone ?? ''));
   const secRaw = str(String(body.secondaryPhone ?? ''));
   const phone = normalizePhone(phoneRaw);
-  const secondaryPhone = normalizePhone(secRaw);
+  const secondaryPhone = secRaw ? normalizePhone(secRaw) : '';
   if (!phoneRaw) errors.phone = 'Phone number is required';
   else if (!phone) errors.phone = 'Enter a valid 10-digit Indian mobile number';
-  if (!secRaw) errors.secondaryPhone = 'Secondary phone number is required';
-  else if (!secondaryPhone) errors.secondaryPhone = 'Enter a valid 10-digit Indian mobile number';
+  if (secRaw && !secondaryPhone) errors.secondaryPhone = 'Enter a valid 10-digit Indian mobile number';
 
   const courseInput = str(body.course);
   let course = null;

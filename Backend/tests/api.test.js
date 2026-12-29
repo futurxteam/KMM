@@ -229,7 +229,8 @@ test('public enquiry: dynamic course validation, snapshot, mandatory phones', as
   assert.equal(good.body.data.enquiry.status, 'NOT_CONTACTED');
   assert.equal((await call('POST', '/enquiries', { body: enquiry('BBA') })).status, 400); // inactive
   assert.equal((await call('POST', '/enquiries', { body: enquiry('Nonexistent') })).status, 400);
-  assert.equal((await call('POST', '/enquiries', { body: enquiry('BCA', { secondaryPhone: '' }) })).status, 400);
+  assert.equal((await call('POST', '/enquiries', { body: enquiry('BCA', { secondaryPhone: '' }) })).status, 201);
+  assert.equal((await call('POST', '/enquiries', { body: enquiry('BCA', { secondaryPhone: '123' }) })).status, 400);
   assert.equal((await call('POST', '/enquiries', { body: enquiry('BCA', { phone: '123' }) })).status, 400);
 });
 
@@ -637,4 +638,60 @@ test('Meta integration: auth guards, webhook handshake, import, dedup, campaign 
   assert.equal(dashStats.body.data.overall.formTotal, 1);
 
   await call('DELETE', `/admin/pa/${meeraPaId}`, { token: adminToken });
+});
+
+
+test('courses reorder: sortOrder persistence, public ordering, inactive retention, and auth/validation guards', async () => {
+  const { ensureCourseSortOrder } = await import('../services/courseOrderService.js');
+  const CourseModel = (await import('../models/Course.js')).default;
+  await CourseModel.deleteMany({});
+
+  const c1 = (await call('POST', '/admin/courses', { token: adminToken, body: { name: 'B.Sc. Nursing', description: '4 Years' } })).body.data.course;
+  const c2 = (await call('POST', '/admin/courses', { token: adminToken, body: { name: 'B.Com', description: '3 Years' } })).body.data.course;
+  const c3 = (await call('POST', '/admin/courses', { token: adminToken, body: { name: 'B.Pharm', description: '4 Years' } })).body.data.course;
+  const c4 = (await call('POST', '/admin/courses', { token: adminToken, body: { name: 'D.Pharm', description: '2 Years' } })).body.data.course;
+
+  // Initial public order matches creation order
+  let pub = await call('GET', '/courses');
+  assert.equal(pub.status, 200);
+  assert.deepEqual(pub.body.data.courses.map((x) => x.name), ['B.Sc. Nursing', 'B.Com', 'B.Pharm', 'D.Pharm']);
+  assert.equal(pub.body.data.courses[0].description, '4 Years');
+
+  // Security & validation checks on PUT /api/courses/reorder
+  const tempPa = (await call('POST', '/admin/pa', { token: adminToken, body: { name: 'Order Test PA', username: 'order.pa', password: 'Passw0rd123', confirmPassword: 'Passw0rd123' } })).body.data.pa;
+  const tempPaToken = (await call('POST', '/auth/pa/login', { body: { username: 'order.pa', password: 'Passw0rd123' } })).body.data.token;
+
+  assert.equal((await call('PUT', '/courses/reorder', { body: { courseIds: [c4.id, c3.id, c2.id, c1.id] } })).status, 401);
+  assert.equal((await call('PUT', '/courses/reorder', { token: tempPaToken, body: { courseIds: [c4.id, c3.id, c2.id, c1.id] } })).status, 403);
+  await call('DELETE', `/admin/pa/${tempPa.id}`, { token: adminToken });
+  assert.equal((await call('PUT', '/courses/reorder', { token: adminToken, body: { courseIds: [] } })).status, 400);
+  assert.equal((await call('PUT', '/courses/reorder', { token: adminToken, body: { courseIds: ['not-an-id'] } })).status, 400);
+  assert.equal((await call('PUT', '/courses/reorder', { token: adminToken, body: { courseIds: [c1.id, c1.id, c2.id, c3.id] } })).status, 400);
+  assert.equal((await call('PUT', '/courses/reorder', { token: adminToken, body: { courseIds: [c1.id, c2.id] } })).status, 400);
+  assert.equal((await call('PUT', '/courses/reorder', { token: adminToken, body: { courseIds: [c1.id, c2.id, c3.id, '64b6f0f0f0f0f0f0f0f0f0f0'] } })).status, 404);
+
+  // Admin reorders courses
+  const newOrder = [c2.id, c4.id, c1.id, c3.id];
+  const reordered = await call('PUT', '/courses/reorder', { token: adminToken, body: { courseIds: newOrder } });
+  assert.equal(reordered.status, 200);
+  assert.deepEqual(reordered.body.data.courses.map((x) => x.name), ['B.Com', 'D.Pharm', 'B.Sc. Nursing', 'B.Pharm']);
+  assert.deepEqual(reordered.body.data.courses.map((x) => x.sortOrder), [1, 2, 3, 4]);
+
+  // Public API reflects the exact Admin-configured order
+  pub = await call('GET', '/courses');
+  assert.deepEqual(pub.body.data.courses.map((x) => x.name), ['B.Com', 'D.Pharm', 'B.Sc. Nursing', 'B.Pharm']);
+
+  // ensureCourseSortOrder does not overwrite already configured positions
+  assert.equal(await ensureCourseSortOrder(), 0);
+  pub = await call('GET', '/courses');
+  assert.deepEqual(pub.body.data.courses.map((x) => x.name), ['B.Com', 'D.Pharm', 'B.Sc. Nursing', 'B.Pharm']);
+
+  // Deactivating a course hides it publicly, reactivating restores its configured position
+  await call('PUT', `/admin/courses/${c4.id}`, { token: adminToken, body: { isActive: false } });
+  pub = await call('GET', '/courses');
+  assert.deepEqual(pub.body.data.courses.map((x) => x.name), ['B.Com', 'B.Sc. Nursing', 'B.Pharm']);
+
+  await call('PUT', `/admin/courses/${c4.id}`, { token: adminToken, body: { isActive: true } });
+  pub = await call('GET', '/courses');
+  assert.deepEqual(pub.body.data.courses.map((x) => x.name), ['B.Com', 'D.Pharm', 'B.Sc. Nursing', 'B.Pharm']);
 });

@@ -21,8 +21,10 @@ export const validateEnquiry = (v) => {
   if (!v.name.trim()) e.name = 'Name is required'
   const p = validatePhone(v.phone, 'Phone number')
   if (p) e.phone = p
-  const s = validatePhone(v.secondaryPhone, 'Secondary phone number')
-  if (s) e.secondaryPhone = s
+  if (String(v.secondaryPhone ?? '').trim()) {
+    const s = validatePhone(v.secondaryPhone, 'Secondary phone number')
+    if (s) e.secondaryPhone = s
+  }
   if (!v.course) e.course = 'Please select a course'
   if (v.email.trim() && !isValidEmail(v.email.trim())) e.email = 'Enter a valid email address'
   if (v.notes.length > 1000) e.notes = 'Notes must be at most 1000 characters'

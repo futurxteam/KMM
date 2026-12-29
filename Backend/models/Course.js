@@ -10,6 +10,7 @@ const courseSchema = new mongoose.Schema(
     nameKey: { type: String, unique: true, index: true, select: false },
     description: { type: String, trim: true, maxlength: 500, default: '' },
     isActive: { type: Boolean, default: true },
+    sortOrder: { type: Number, default: 0, index: true },
   },
   { timestamps: true }
 );
@@ -20,4 +21,3 @@ courseSchema.pre('validate', function setKey() {
 });
 
 export default mongoose.model('Course', courseSchema);
-

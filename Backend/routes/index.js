@@ -2,11 +2,11 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { login, adminLogin, paLogin, me, logout, setupAdmin } from '../controllers/authController.js';
 import { createEnquiry } from '../controllers/enquiryController.js';
-import { listPublic } from '../controllers/courseController.js';
+import { listPublic, reorder as reorderCourses } from '../controllers/courseController.js';
 import { verifyMetaWebhook, handleMetaWebhookEvent } from '../controllers/metaWebhookController.js';
 import adminRoutes from './adminRoutes.js';
 import paRoutes from './paRoutes.js';
-import { authenticate } from '../middleware/auth.js';
+import { authenticate, authorize, ROLES } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -35,6 +35,7 @@ router.get('/auth/verify', authenticate, me);
 router.post('/auth/logout', authenticate, logout);
 
 router.get('/courses', listPublic);
+router.put('/courses/reorder', authenticate, authorize(ROLES.ADMIN), reorderCourses);
 router.post('/enquiries', limiter(30, 60 * 60 * 1000), createEnquiry);
 
 router.use('/admin', adminRoutes);

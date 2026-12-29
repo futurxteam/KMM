@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react'
-import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { AlertCircle, CheckCircle2, Info, Loader2 } from 'lucide-react'
 import useCourses from '../hooks/useCourses'
 import { submitEnquiry } from '../services/enquiryService'
 import { getErrorInfo } from '../services/api'
@@ -20,16 +21,37 @@ function Field({ label, required, error, htmlFor, children }) {
 }
 
 export default function EnquiryForm() {
+  const [searchParams] = useSearchParams()
+  const courseIdParam = (searchParams.get('courseId') || '').trim()
+
   const { courses, loading: coursesLoading, error: coursesError, reload: reloadCourses } = useCourses()
   const [values, setValues] = useState(INITIAL)
+  const [manualCourseChosen, setManualCourseChosen] = useState(false)
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const [success, setSuccess] = useState(false)
   const [serverError, setServerError] = useState('')
   const lock = useRef(false) // guards against double submits before state updates
 
+  const matchedCourse = useMemo(() => {
+    if (!courseIdParam || !courses.length) return null
+    return courses.find((c) => String(c.id) === courseIdParam) || null
+  }, [courseIdParam, courses])
+
+  // Derive the effective selected course: manual choice overrides URL preselection.
+  const selectedCourse = manualCourseChosen
+    ? values.course
+    : matchedCourse
+      ? matchedCourse.name
+      : values.course
+
+  const invalidOrUnavailableCourse = Boolean(
+    courseIdParam && !coursesLoading && !coursesError && !matchedCourse && !manualCourseChosen
+  )
+
   const handleChange = (e) => {
     const { name, value } = e.target
+    if (name === 'course') setManualCourseChosen(true)
     setValues((v) => ({ ...v, [name]: value }))
     setErrors((er) => ({ ...er, [name]: '' }))
   }
@@ -38,7 +60,9 @@ export default function EnquiryForm() {
     e.preventDefault()
     if (lock.current) return
     setServerError('')
-    const errs = validateEnquiry(values)
+
+    const payloadValues = { ...values, course: selectedCourse }
+    const errs = validateEnquiry(payloadValues)
     setErrors(errs)
     if (Object.keys(errs).length) return
 
@@ -48,13 +72,14 @@ export default function EnquiryForm() {
       await submitEnquiry({
         name: values.name.trim(),
         phone: normalizePhone(values.phone),
-        secondaryPhone: normalizePhone(values.secondaryPhone),
-        course: values.course,
+        secondaryPhone: values.secondaryPhone.trim() ? normalizePhone(values.secondaryPhone) : '',
+        course: selectedCourse,
         email: values.email.trim(),
         notes: values.notes.trim(),
       })
       setSuccess(true)
       setValues(INITIAL)
+      setManualCourseChosen(false)
     } catch (err) {
       const info = getErrorInfo(err)
       setErrors(info.errors)
@@ -95,6 +120,13 @@ export default function EnquiryForm() {
         </div>
       )}
 
+      {invalidOrUnavailableCourse && (
+        <div role="status" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          <Info className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>The selected course is no longer available or invalid. Please choose an active course below.</span>
+        </div>
+      )}
+
       <Field label="Name" required error={errors.name} htmlFor="name">
         <input id="name" name="name" value={values.name} onChange={handleChange} autoComplete="name" className={cls('name')} />
       </Field>
@@ -103,7 +135,7 @@ export default function EnquiryForm() {
         <Field label="Phone Number" required error={errors.phone} htmlFor="phone">
           <input id="phone" name="phone" type="tel" inputMode="tel" value={values.phone} onChange={handleChange} autoComplete="tel" placeholder="98765 43210" className={cls('phone')} />
         </Field>
-        <Field label="Secondary Phone Number" required error={errors.secondaryPhone} htmlFor="secondaryPhone">
+         <Field label="Secondary Phone Number" error={errors.secondaryPhone} htmlFor="secondaryPhone">
           <input id="secondaryPhone" name="secondaryPhone" type="tel" inputMode="tel" value={values.secondaryPhone} onChange={handleChange} placeholder="98765 43210" className={cls('secondaryPhone')} />
         </Field>
       </div>
@@ -114,7 +146,7 @@ export default function EnquiryForm() {
         error={errors.course || coursesError || (!coursesLoading && !courses.length ? 'No courses are available right now. Please check back later.' : '')}
         htmlFor="course"
       >
-        <select id="course" name="course" value={values.course} onChange={handleChange} disabled={coursesLoading || !courses.length} className={cls('course')}>
+        <select id="course" name="course" value={selectedCourse} onChange={handleChange} disabled={coursesLoading || !courses.length} className={cls('course')}>
           <option value="">{coursesLoading ? 'Loading courses…' : courses.length ? 'Select a course' : 'No courses available'}</option>
           {courses.map((c) => (
             <option key={c.id} value={c.name}>
@@ -148,4 +180,3 @@ export default function EnquiryForm() {
     </form>
   )
 }
-

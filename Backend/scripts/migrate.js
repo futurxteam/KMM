@@ -9,6 +9,7 @@ import Enquiry from '../models/Enquiry.js';
 import PA from '../models/PA.js';
 import Admin from '../models/Admin.js';
 import DEFAULT_COURSES from './seedData/defaultCourses.js';
+import { ensureCourseSortOrder } from '../services/courseOrderService.js';
 
 try {
   assertEnv();
@@ -21,6 +22,9 @@ try {
   } else {
     console.log('Courses already exist - seed skipped');
   }
+
+  const orderedCount = await ensureCourseSortOrder();
+  console.log(`Initialized sortOrder on ${orderedCount} courses`);
 
   // Enquiries referencing course names that exist only historically stay untouched; link where possible.
   const courses = await Course.find({}).select('+nameKey').lean();

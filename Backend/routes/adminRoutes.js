@@ -45,6 +45,7 @@ router.delete('/pa/:id', pa.remove);
 
 router.get('/courses', courses.list);
 router.post('/courses', courses.create);
+router.put('/courses/reorder', courses.reorder);
 router.put('/courses/:id', courses.update);
 router.delete('/courses/:id', courses.remove);
 

@@ -43,10 +43,11 @@ const enquirySchema = new mongoose.Schema(
       default: '',
       validate: {
         validator(val) {
+          if (!val) return true;
           if (this.source === ENQUIRY_SOURCE.META) {
-            return !val || META_PHONE_RX.test(val);
+            return META_PHONE_RX.test(val);
           }
-          return Boolean(val) && INDIAN_MOBILE_RX.test(val);
+          return INDIAN_MOBILE_RX.test(val);
         },
         message: 'Secondary phone number must be a valid 10-digit Indian mobile number',
       },
