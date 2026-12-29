@@ -73,7 +73,7 @@ export default function CourseSelectionPage() {
       <div
         aria-hidden="true"
         className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-        style={{ backgroundImage: "url('/kmm_full.jpg')" }}
+        style={{ backgroundImage: "url('/kmm_full.webp')" }}
       />
       <div
         aria-hidden="true"
@@ -85,10 +85,13 @@ export default function CourseSelectionPage() {
         <div>
           {/* Header */}
           <header className="mx-auto max-w-2xl text-center">
-            <p className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-slate-950/45 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/95 backdrop-blur-sm sm:text-xs">
-              <GraduationCap className="h-3.5 w-3.5 text-brand-300" />
-              <span>KMM College of Arts and Science, Thrikkakara</span>
-            </p>
+            <div className="mx-auto inline-flex items-center justify-center rounded-2xl border border-white/50 bg-white/85 px-4 py-2 shadow-lg backdrop-blur-md">
+              <img
+                src="/kmm.webp"
+                alt="KMM College of Arts and Science"
+                className="h-12 w-auto object-contain sm:h-14"
+              />
+            </div>
             <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)] sm:text-4xl lg:text-5xl">
               Select a Course
             </h1>
@@ -134,10 +137,10 @@ export default function CourseSelectionPage() {
                       type="button"
                       disabled={isSelecting}
                       onClick={() => handleSelect(course)}
-                      className={`group relative flex min-h-[128px] cursor-pointer flex-col items-center justify-center rounded-xl border p-4 text-center shadow-lg backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:border-brand-500 hover:bg-white hover:shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 active:scale-[0.99] disabled:opacity-80 sm:min-h-[144px] sm:p-5 ${
+                      className={`group relative flex min-h-[128px] cursor-pointer flex-col items-center justify-center rounded-xl border p-4 text-center shadow-lg backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:border-white/85 hover:bg-white/80 hover:shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 active:scale-[0.99] disabled:opacity-80 sm:min-h-[144px] sm:p-5 ${
                         isSelecting
-                          ? 'border-brand-600 bg-white ring-2 ring-brand-500/40'
-                          : 'border-white/60 bg-white/88 text-slate-900'
+                          ? 'border-brand-600 bg-white/85 ring-2 ring-brand-500/40'
+                          : 'border-white/45 bg-white/55 text-slate-900'
                       }`}
                     >
                       <span
